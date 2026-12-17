@@ -1,0 +1,103 @@
+{
+  "entities": {
+    "OperatorProfile": {
+      "title": "OperatorProfile",
+      "description": "Cloud-synced RPG progression, secret code unlock flags, inventory, and equipped 3D loadout for a player.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Player chosen tactical callsign.",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\- ]+$"
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total arena match wins (10 wins = +1 level)."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current RPG level (starts at 1)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Spendable XP balance (+10 XP per level up)."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Lifetime bot eliminations."
+        },
+        "totalHeadshots": {
+          "type": "integer",
+          "description": "Lifetime headshots."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest elimination streak."
+        },
+        "allUnlocked": {
+          "type": "boolean",
+          "description": "True if secret code 1394 was entered to unlock all gear and skins."
+        },
+        "signUpCodeAsked": {
+          "type": "boolean",
+          "description": "True once the sign-up secret code prompt has been shown."
+        },
+        "level2CodeAsked": {
+          "type": "boolean",
+          "description": "True once the Level 2 secret code prompt has been shown."
+        },
+        "unlockedItems": {
+          "type": "array",
+          "description": "Bounded list of unlocked armory item IDs."
+        },
+        "equipped": {
+          "type": "object",
+          "description": "Currently equipped guns, mods, vehicle, equipment, and skin theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "wins",
+        "level",
+        "xp",
+        "totalKills",
+        "totalHeadshots",
+        "bestStreak",
+        "allUnlocked",
+        "signUpCodeAsked",
+        "level2CodeAsked",
+        "unlockedItems",
+        "equipped",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/OperatorProfile"
+      },
+      "description": "Private operator profile and RPG armory state owned by userId."
+    }
+  }
+}

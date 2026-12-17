@@ -1,0 +1,155 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isValidEquipped(eq) {
+      return eq is map &&
+        eq.keys().hasAll([
+          'primaryGun', 'sidearmGun', 'opticMod', 'barrelMod',
+          'magMod', 'car', 'armor', 'boots', 'skinTheme'
+        ]) &&
+        eq.keys().hasOnly([
+          'primaryGun', 'sidearmGun', 'opticMod', 'barrelMod',
+          'magMod', 'car', 'armor', 'boots', 'skinTheme'
+        ]) &&
+        eq.primaryGun is string && eq.primaryGun.size() >= 1 && eq.primaryGun.size() <= 40 &&
+        eq.sidearmGun is string && eq.sidearmGun.size() >= 1 && eq.sidearmGun.size() <= 40 &&
+        eq.opticMod is string && eq.opticMod.size() >= 1 && eq.opticMod.size() <= 40 &&
+        eq.barrelMod is string && eq.barrelMod.size() >= 1 && eq.barrelMod.size() <= 40 &&
+        eq.magMod is string && eq.magMod.size() >= 1 && eq.magMod.size() <= 40 &&
+        eq.car is string && eq.car.size() >= 1 && eq.car.size() <= 40 &&
+        eq.armor is string && eq.armor.size() >= 1 && eq.armor.size() <= 40 &&
+        eq.boots is string && eq.boots.size() >= 1 && eq.boots.size() <= 40 &&
+        eq.skinTheme is string && eq.skinTheme.size() >= 1 && eq.skinTheme.size() <= 40;
+    }
+
+    function isValidOperatorProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'callsign', 'wins', 'level', 'xp',
+          'totalKills', 'totalHeadshots', 'bestStreak',
+          'allUnlocked', 'signUpCodeAsked', 'level2CodeAsked',
+          'unlockedItems', 'equipped', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'callsign', 'wins', 'level', 'xp',
+          'totalKills', 'totalHeadshots', 'bestStreak',
+          'allUnlocked', 'signUpCodeAsked', 'level2CodeAsked',
+          'unlockedItems', 'equipped', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.callsign is string &&
+        data.callsign.size() >= 2 &&
+        data.callsign.size() <= 24 &&
+        data.callsign.matches('^[a-zA-Z0-9_\\- ]+$') &&
+        data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+        data.level is int && data.level >= 1 && data.level <= 10000 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+        data.totalKills is int && data.totalKills >= 0 && data.totalKills <= 10000000 &&
+        data.totalHeadshots is int && data.totalHeadshots >= 0 && data.totalHeadshots <= 10000000 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 10000 &&
+        data.allUnlocked is bool &&
+        data.signUpCodeAsked is bool &&
+        data.level2CodeAsked is bool &&
+        data.unlockedItems is list &&
+        data.unlockedItems.size() >= 1 &&
+        data.unlockedItems.size() <= 80 &&
+        data.unlockedItems[0] is string &&
+        data.unlockedItems[0].size() <= 40 &&
+        isValidEquipped(data.equipped) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isMonotonicPromptFlags() {
+      return (!existing().signUpCodeAsked || incoming().signUpCodeAsked) &&
+        (!existing().level2CodeAsked || incoming().level2CodeAsked) &&
+        (!existing().allUnlocked || incoming().allUnlocked);
+    }
+
+    function isSecretCodeResolutionAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+          'allUnlocked', 'signUpCodeAsked', 'level2CodeAsked', 'unlockedItems', 'updatedAt'
+        ]) &&
+        isMonotonicPromptFlags();
+    }
+
+    function isArmoryAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp', 'unlockedItems', 'equipped', 'updatedAt'
+        ]) &&
+        incoming().xp <= existing().xp;
+    }
+
+    function isMatchProgressionAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+          'wins', 'level', 'xp', 'totalKills', 'totalHeadshots', 'bestStreak', 'updatedAt'
+        ]) &&
+        incoming().wins >= existing().wins &&
+        incoming().level >= existing().level &&
+        incoming().wins >= (incoming().level - 1) * 10 &&
+        incoming().xp >= existing().xp &&
+        incoming().xp <= existing().xp + (incoming().level - existing().level) * 10 &&
+        incoming().totalKills >= existing().totalKills &&
+        incoming().totalHeadshots >= existing().totalHeadshots &&
+        incoming().bestStreak >= existing().bestStreak;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidOperatorProfile(incoming(), userId) &&
+        incoming().wins == 0 &&
+        incoming().level == 1 &&
+        incoming().xp == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidOperatorProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSecretCodeResolutionAction() ||
+          isArmoryAction() ||
+          isMatchProgressionAction()
+        );
+      allow delete: if false;
+    }
+  }
+}
