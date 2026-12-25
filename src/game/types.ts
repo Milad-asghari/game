@@ -1,4 +1,4 @@
-export type WeaponId = 'rifle' | 'smg' | 'pistol';
+export type WeaponId = 'rifle' | 'smg' | 'pistol' | 'rocket';
 
 export type Difficulty = 'recruit' | 'tactical' | 'veteran';
 
@@ -8,6 +8,60 @@ export type MatchPhase = 'menu' | 'playing' | 'paused' | 'gameover';
 
 export type SkinThemeId = 'standard' | 'forest' | 'desert' | 'snow' | 'carbon' | 'lava';
 
+export type MapId = 'meridian' | 'frostbite' | 'foundry';
+
+export interface MapInfo {
+  id: MapId;
+  name: string;
+  biome: string;
+  sizeLabel: string;
+  summary: string;
+  accentHex: string;
+  skyTopHex: string;
+  skyHorizonHex: string;
+}
+
+export const MAP_CATALOG: MapInfo[] = [
+  {
+    id: 'meridian',
+    name: 'Outpost Meridian',
+    biome: 'Arid Compound',
+    sizeLabel: '120m × 120m',
+    summary: 'Sun-scorched military depot with two-story command bunker, wide steel hangar lanes, overpass bridge, and vehicle flank roads.',
+    accentHex: '#f59e0b',
+    skyTopHex: '#3f6fa3',
+    skyHorizonHex: '#cfd9e3',
+  },
+  {
+    id: 'frostbite',
+    name: 'Frostbite Relay',
+    biome: 'Alpine Glacier',
+    sizeLabel: '120m × 120m',
+    summary: 'Snowbound radar & cryo relay station featuring icy bridge deck, fortified research domes, frozen helipad, and pine ridgelines.',
+    accentHex: '#38bdf8',
+    skyTopHex: '#2f5885',
+    skyHorizonHex: '#d7e7f5',
+  },
+  {
+    id: 'foundry',
+    name: 'Obsidian Foundry',
+    biome: 'Volcanic Forge',
+    sizeLabel: '120m × 120m',
+    summary: 'Dusk heavy steelworks spanning glowing magma channels, elevated smelter walkways, basalt bunkers, and armored freight yards.',
+    accentHex: '#f97316',
+    skyTopHex: '#23161f',
+    skyHorizonHex: '#6c382c',
+  },
+];
+
+export interface MinimapStructure {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  color: string;
+}
+
 export type GunCatalogId =
   | 'scrap_carbine'
   | 'rust_pistol'
@@ -15,7 +69,8 @@ export type GunCatalogId =
   | 'm4a1'
   | 'm92_tac'
   | 'scar_h'
-  | 'rail_carbine';
+  | 'rail_carbine'
+  | 'tv_rocket';
 
 export type OpticModId = 'iron_basic' | 'holo_sight' | 'thermal_optic';
 export type BarrelModId = 'std_barrel' | 'heavy_barrel' | 'comp_barrel';
@@ -55,7 +110,7 @@ export interface OperatorProfile {
 export interface WeaponSpec {
   id: WeaponId;
   catalogId?: GunCatalogId;
-  slot: 1 | 2 | 3;
+  slot: 1 | 2 | 3 | 4;
   name: string;
   shortName: string;
   caliber: string;
@@ -79,6 +134,8 @@ export interface EffectiveCombatLoadout {
   primarySpec: WeaponSpec;
   smgSpec: WeaponSpec;
   sidearmSpec: WeaponSpec;
+  rocketSpec: WeaponSpec;
+  rocketUnlocked: boolean;
   maxHealth: number;
   maxArmor: number;
   damageReduction: number;
@@ -154,9 +211,32 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     recoilYaw: 0.006,
     range: 110,
   },
+  rocket: {
+    id: 'rocket',
+    catalogId: 'tv_rocket',
+    slot: 4,
+    name: 'Predator TV-Guided Launcher',
+    shortName: 'TV-ROCKET',
+    caliber: '84mm Guided HE',
+    fireMode: 'SEMI',
+    rpm: 30,
+    damage: 145,
+    headshotMultiplier: 1.0,
+    magSize: 1,
+    reserveMax: 4,
+    reloadTime: 2.3,
+    hipSpread: 0.002,
+    adsSpread: 0.001,
+    adsFov: 56,
+    recoilPitch: 0.04,
+    recoilYaw: 0.006,
+    range: 160,
+    tracerColor: 0xff7a1a,
+  },
 };
 
 export interface MatchConfig {
+  mapId: MapId;
   mode: GameMode;
   difficulty: Difficulty;
   botCount: number;
@@ -227,6 +307,7 @@ export interface HudSnapshot {
   damageFlash: number;
   damageAngleRad: number | null;
   playerPos: { x: number; z: number; yaw: number };
+  playerTeam: 'alpha' | 'bravo' | 'rogue';
   radarBlips: RadarBlip[];
   alphaScore: number;
   bravoScore: number;
@@ -246,6 +327,15 @@ export interface HudSnapshot {
   vehicleSpeedKmh: number;
   vehicleArmor: number;
   vehicleMaxArmor: number;
+  // Map & Minimap metadata
+  mapId: MapId;
+  arenaHalfSize: number;
+  minimapStructures: MinimapStructure[];
+  // Controllable Rocket HUD fields
+  rocketUnlocked: boolean;
+  guidingRocket: boolean;
+  rocketFuelPct: number;
+  rocketSpeedKmh: number;
 }
 
 export interface CareerStats {

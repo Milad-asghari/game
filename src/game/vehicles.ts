@@ -26,40 +26,48 @@ export function createVehicleRig(
   const root = new THREE.Group();
   root.position.copy(spawnPos);
 
-  const skinMat = new THREE.MeshStandardMaterial({
+  const skinMat = new THREE.MeshPhysicalMaterial({
     map: skin.primaryMap,
     emissiveMap: skin.emissiveMap,
     emissive: new THREE.Color(skin.emissiveColor),
     emissiveIntensity: skin.emissiveIntensity,
     metalness: skin.metalness,
     roughness: skin.roughness,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.25,
   });
 
   const frameMat = new THREE.MeshStandardMaterial({
     color: 0x1c1f24,
-    metalness: 0.78,
-    roughness: 0.42,
+    metalness: 0.82,
+    roughness: 0.38,
   });
 
   const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x16181c,
-    metalness: 0.08,
-    roughness: 0.88,
+    color: 0x15171b,
+    metalness: 0.06,
+    roughness: 0.9,
   });
 
   const rimMat = new THREE.MeshStandardMaterial({
     color: skin.accentHex,
-    metalness: 0.85,
-    roughness: 0.25,
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+
+  const caliperMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626,
+    metalness: 0.65,
+    roughness: 0.35,
   });
 
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0x7dd3fc,
     transparent: true,
-    opacity: 0.42,
-    roughness: 0.12,
-    metalness: 0.1,
-    clearcoat: 0.8,
+    opacity: 0.44,
+    roughness: 0.08,
+    metalness: 0.14,
+    clearcoat: 1.0,
   });
 
   const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
@@ -69,13 +77,13 @@ export function createVehicleRig(
   const wheels: THREE.Object3D[] = [];
   const frontWheelPivots: THREE.Object3D[] = [];
 
-  // Contact shadow disc
+  // Ground contact shadow plane
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 4.8),
+    new THREE.PlaneGeometry(3.4, 5.0),
     new THREE.MeshBasicMaterial({
       color: 0x000000,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       depthWrite: false,
     }),
   );
@@ -87,15 +95,34 @@ export function createVehicleRig(
     const pivot = new THREE.Group();
     pivot.position.set(x, y, z);
 
+    // Suspension coil strut inside wheel well
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.42, 8), caliperMat);
+    strut.position.set(x > 0 ? -0.18 : 0.18, 0.22, 0);
+    strut.rotation.z = x > 0 ? 0.28 : -0.28;
+    pivot.add(strut);
+
     const spinGroup = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), tireMat);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 18), tireMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
     spinGroup.add(tire);
 
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.02, 10), rimMat);
+    // Outer shoulder tread rings
+    for (const sx of [-width * 0.3, width * 0.3]) {
+      const tread = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.98, 0.032, 6, 16), tireMat);
+      tread.rotation.y = Math.PI / 2;
+      tread.position.x = sx;
+      spinGroup.add(tread);
+    }
+
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width + 0.02, 12), rimMat);
     rim.rotation.z = Math.PI / 2;
     spinGroup.add(rim);
+
+    // Hub nut cap
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.05, 8), frameMat);
+    hub.rotation.z = Math.PI / 2;
+    spinGroup.add(hub);
 
     pivot.add(spinGroup);
     root.add(pivot);
@@ -104,7 +131,6 @@ export function createVehicleRig(
   };
 
   if (carId === 'buggy_rust') {
-    // Sandrunner Buggy (open tubular frame + rear wing + knobby tires)
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.36, 3.3), skinMat);
     chassis.position.set(0, 0.54, 0);
     chassis.castShadow = true;
@@ -118,7 +144,7 @@ export function createVehicleRig(
     root.add(hood);
     skinTargets.push(hood);
 
-    // Roll cage bars
+    // Roll cage + roof spoiler + exhaust pipes
     for (const sx of [-0.66, 0.66]) {
       const postF = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 8), frameMat);
       postF.position.set(sx, 1.12, -0.35);
@@ -141,7 +167,14 @@ export function createVehicleRig(
     root.add(roofBar);
     skinTargets.push(roofBar);
 
-    // Front bumper + headlights
+    const exhaustL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.52, 8), frameMat);
+    exhaustL.position.set(-0.42, 0.78, 1.55);
+    exhaustL.rotation.x = 0.35;
+    root.add(exhaustL);
+    const exhaustR = exhaustL.clone();
+    exhaustR.position.x = 0.42;
+    root.add(exhaustR);
+
     const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.22, 0.22), frameMat);
     bumper.position.set(0, 0.52, -1.72);
     root.add(bumper);
@@ -157,12 +190,20 @@ export function createVehicleRig(
     buildWheel(-0.98, 0.45, 1.15, 0.45, 0.34, false);
     buildWheel(0.98, 0.45, 1.15, 0.45, 0.34, false);
   } else if (carId === 'interceptor_4x4') {
-    // Interceptor 4x4 Tactical Truck (10+ parts)
     const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.56, 4.1), skinMat);
     lowerHull.position.set(0, 0.72, 0);
     lowerHull.castShadow = true;
     root.add(lowerHull);
     skinTargets.push(lowerHull);
+
+    // Wheel arch fenders
+    for (const sx of [-0.98, 0.98]) {
+      for (const sz of [-1.35, 1.35]) {
+        const fender = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.95), frameMat);
+        fender.position.set(sx, 1.02, sz);
+        root.add(fender);
+      }
+    }
 
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.68, 1.95), skinMat);
     cabin.position.set(0, 1.32, -0.05);
@@ -174,6 +215,13 @@ export function createVehicleRig(
     windshield.position.set(0, 1.32, -1.03);
     windshield.rotation.x = -0.18;
     root.add(windshield);
+
+    // Side mirrors
+    for (const sx of [-0.98, 0.98]) {
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.1), frameMat);
+      mirror.position.set(sx, 1.24, -0.85);
+      root.add(mirror);
+    }
 
     const bullbar = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.34, 0.26), frameMat);
     bullbar.position.set(0, 0.66, -2.14);
@@ -208,7 +256,6 @@ export function createVehicleRig(
     buildWheel(-1.05, 0.48, 1.35, 0.48, 0.34, false);
     buildWheel(1.05, 0.48, 1.35, 0.48, 0.34, false);
   } else {
-    // Titan Armored APC (Heavy sloped plating + roof turret + 6-wheel rig)
     const hull = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.88, 4.5), skinMat);
     hull.position.set(0, 0.92, 0);
     hull.castShadow = true;
@@ -221,28 +268,24 @@ export function createVehicleRig(
     root.add(upperDeck);
     skinTargets.push(upperDeck);
 
-    // Sloped front glacis
     const glacis = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.65, 0.9), frameMat);
     glacis.position.set(0, 1.1, -2.08);
     glacis.rotation.x = 0.65;
     root.add(glacis);
 
-    // Armored viewport slit
     const slit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 0.1), glassMat);
     slit.position.set(0, 1.52, -1.36);
     root.add(slit);
 
-    // Roof cupola & heavy barrel prop
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.32, 10), frameMat);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.32, 12), frameMat);
     turret.position.set(0, 1.94, 0.1);
     root.add(turret);
 
-    const turretGun = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.35, 8), frameMat);
+    const turretGun = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.35, 10), frameMat);
     turretGun.rotation.x = Math.PI / 2;
     turretGun.position.set(0, 1.96, -0.78);
     root.add(turretGun);
 
-    // Side armor skirts
     for (const sx of [-1.12, 1.12]) {
       const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 3.9), skinMat);
       skirt.position.set(sx, 0.82, 0);

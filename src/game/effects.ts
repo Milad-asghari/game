@@ -21,15 +21,26 @@ interface ShellCasing {
   life: number;
 }
 
+interface BlastVisual {
+  fireball: THREE.Mesh;
+  shockwave: THREE.Mesh;
+  life: number;
+  maxLife: number;
+}
+
 export class EffectsManager {
   private scene: THREE.Scene;
   private tracers: Tracer[] = [];
   private particles: Particle[] = [];
   private casings: ShellCasing[] = [];
+  private blasts: BlastVisual[] = [];
 
   private tracerGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 5);
   private sparkGeo = new THREE.BoxGeometry(0.045, 0.045, 0.045);
   private dustGeo = new THREE.DodecahedronGeometry(0.09, 0);
+  private smokeGeo = new THREE.DodecahedronGeometry(0.18, 1);
+  private fireballGeo = new THREE.SphereGeometry(1, 14, 10);
+  private ringGeo = new THREE.RingGeometry(0.65, 1.0, 24);
   private casingGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.028, 6);
   private casingMat = new THREE.MeshStandardMaterial({
     color: 0xd9a841,
@@ -135,6 +146,82 @@ export class EffectsManager {
     this.casings.push({ mesh, vel, rotVel, life: 0.85 });
   }
 
+  public spawnSmokeTrail(pos: THREE.Vector3) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xd4d4d8,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this.smokeGeo, mat);
+    mesh.position.copy(pos);
+    const vel = new THREE.Vector3(
+      (Math.random() - 0.5) * 1.4,
+      0.5 + Math.random() * 0.9,
+      (Math.random() - 0.5) * 1.4,
+    );
+    this.scene.add(mesh);
+    this.particles.push({ mesh, vel, life: 0.65, maxLife: 0.65, gravity: -0.6 });
+  }
+
+  public spawnExplosion(center: THREE.Vector3) {
+    const fireMat = new THREE.MeshBasicMaterial({
+      color: 0xff7b1a,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const fireball = new THREE.Mesh(this.fireballGeo, fireMat);
+    fireball.position.copy(center);
+    fireball.scale.setScalar(0.5);
+    this.scene.add(fireball);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const shockwave = new THREE.Mesh(this.ringGeo, ringMat);
+    shockwave.position.set(center.x, Math.max(0.15, center.y), center.z);
+    shockwave.rotation.x = -Math.PI / 2;
+    shockwave.scale.setScalar(0.4);
+    this.scene.add(shockwave);
+
+    this.blasts.push({ fireball, shockwave, life: 0.55, maxLife: 0.55 });
+
+    for (let i = 0; i < 20; i++) {
+      const isSpark = i < 12;
+      const mat = new THREE.MeshBasicMaterial({
+        color: isSpark ? (i % 2 === 0 ? 0xff9e2c : 0xfef08a) : 0x52525b,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const mesh = new THREE.Mesh(isSpark ? this.sparkGeo : this.smokeGeo, mat);
+      mesh.position.copy(center);
+      const speed = isSpark ? 8 + Math.random() * 12 : 3 + Math.random() * 5;
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 2,
+        Math.random() * 1.4 + 0.2,
+        (Math.random() - 0.5) * 2,
+      )
+        .normalize()
+        .multiplyScalar(speed);
+      const maxLife = isSpark ? 0.55 + Math.random() * 0.25 : 0.75 + Math.random() * 0.35;
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        vel,
+        life: maxLife,
+        maxLife,
+        gravity: isSpark ? 14 : 2.5,
+      });
+    }
+  }
+
   public update(delta: number) {
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const t = this.tracers[i];
@@ -184,6 +271,27 @@ export class EffectsManager {
         }
       }
     }
+
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      b.life -= delta;
+      if (b.life <= 0) {
+        this.scene.remove(b.fireball);
+        this.scene.remove(b.shockwave);
+        (b.fireball.material as THREE.Material).dispose();
+        (b.shockwave.material as THREE.Material).dispose();
+        this.blasts.splice(i, 1);
+      } else {
+        const t = 1 - b.life / b.maxLife;
+        const fireScale = 0.6 + t * 4.8;
+        b.fireball.scale.setScalar(fireScale);
+        (b.fireball.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.88;
+
+        const ringScale = 0.5 + t * 6.8;
+        b.shockwave.scale.setScalar(ringScale);
+        (b.shockwave.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.82;
+      }
+    }
   }
 
   public dispose() {
@@ -198,12 +306,22 @@ export class EffectsManager {
     for (const c of this.casings) {
       this.scene.remove(c.mesh);
     }
+    for (const b of this.blasts) {
+      this.scene.remove(b.fireball);
+      this.scene.remove(b.shockwave);
+      (b.fireball.material as THREE.Material).dispose();
+      (b.shockwave.material as THREE.Material).dispose();
+    }
     this.tracers = [];
     this.particles = [];
     this.casings = [];
+    this.blasts = [];
     this.tracerGeo.dispose();
     this.sparkGeo.dispose();
     this.dustGeo.dispose();
+    this.smokeGeo.dispose();
+    this.fireballGeo.dispose();
+    this.ringGeo.dispose();
     this.casingGeo.dispose();
     this.casingMat.dispose();
   }

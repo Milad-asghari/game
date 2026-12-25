@@ -397,6 +397,105 @@ export function createWeaponViewmodels(textures: TacticalTextures): Record<Weapo
   pEject.position.set(0.022, 0.046, -0.02);
   pistolRoot.add(pEject);
 
+  // ============================================================================
+  // 4. PREDATOR TV-GUIDED ROCKET LAUNCHER (12 distinct composite parts)
+  // ============================================================================
+  const rocketRoot = new THREE.Group();
+  const oliveTubeMat = new THREE.MeshStandardMaterial({
+    color: 0x3f4d36,
+    map: textures.camoFabric,
+    metalness: 0.25,
+    roughness: 0.68,
+  });
+
+  const rlMainTube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.056, 0.056, 0.92, 16),
+    oliveTubeMat,
+  );
+  rlMainTube.rotation.x = Math.PI / 2;
+  rlMainTube.position.set(0, 0.03, -0.14);
+  rocketRoot.add(rlMainTube);
+
+  // Front & Rear Heavy Shock Rings
+  const rlFrontCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.062, 0.09, 16),
+    polymer,
+  );
+  rlFrontCollar.rotation.x = Math.PI / 2;
+  rlFrontCollar.position.set(0, 0.03, -0.58);
+  rocketRoot.add(rlFrontCollar);
+
+  const rlRearBell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.058, 0.072, 0.11, 16),
+    darkSteel,
+  );
+  rlRearBell.rotation.x = Math.PI / 2;
+  rlRearBell.position.set(0, 0.03, 0.34);
+  rocketRoot.add(rlRearBell);
+
+  // Top Carry Rail & TV-Guidance Telemetry Pod
+  const rlCarryHandle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.24), darkSteel);
+  rlCarryHandle.position.set(0, 0.095, -0.14);
+  rocketRoot.add(rlCarryHandle);
+
+  const rlOpticPod = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.056, 0.13), gunmetal);
+  rlOpticPod.position.set(-0.065, 0.055, -0.15);
+  rocketRoot.add(rlOpticPod);
+
+  const rlLens = new THREE.Mesh(new THREE.CircleGeometry(0.02, 12), opticGlassMat);
+  rlLens.position.set(-0.065, 0.055, -0.216);
+  rocketRoot.add(rlLens);
+
+  const rlReticle = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022), reticleMat);
+  rlReticle.position.set(-0.065, 0.055, -0.084);
+  rocketRoot.add(rlReticle);
+
+  // Grips & Tactical Hands
+  const rlGrip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.11, 0.046), polymer);
+  rlGrip.position.set(0, -0.06, -0.1);
+  rlGrip.rotation.x = -0.24;
+  rocketRoot.add(rlGrip);
+
+  const rlForegrip = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.09, 0.042), polymer);
+  rlForegrip.position.set(0, -0.055, -0.32);
+  rlForegrip.rotation.x = 0.14;
+  rocketRoot.add(rlForegrip);
+
+  const rlRHand = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.064, 0.06), gloveMat);
+  rlRHand.position.set(0, -0.05, -0.1);
+  rocketRoot.add(rlRHand);
+
+  const rlLHand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.056), gloveMat);
+  rlLHand.position.set(0, -0.045, -0.32);
+  rocketRoot.add(rlLHand);
+
+  // Loaded Rocket Warhead Tip visible in bore (animates during reload)
+  const rlMagGroup = new THREE.Group();
+  const rlWarheadTip = new THREE.Mesh(
+    new THREE.ConeGeometry(0.042, 0.12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.45, roughness: 0.4 }),
+  );
+  rlWarheadTip.rotation.x = -Math.PI / 2;
+  rlWarheadTip.position.set(0, 0.03, -0.62);
+  rlMagGroup.add(rlWarheadTip);
+  rocketRoot.add(rlMagGroup);
+
+  const rlBolt = new THREE.Object3D();
+  rocketRoot.add(rlBolt);
+
+  const rlMuzzle = new THREE.Object3D();
+  rlMuzzle.position.set(0, 0.03, -0.66);
+  rocketRoot.add(rlMuzzle);
+
+  const rlFlash = createStarFlashMesh(0xff8424);
+  rlFlash.scale.setScalar(1.45);
+  rlFlash.position.copy(rlMuzzle.position);
+  rocketRoot.add(rlFlash);
+
+  const rlEject = new THREE.Object3D();
+  rlEject.position.set(0, 0.03, 0.36);
+  rocketRoot.add(rlEject);
+
   // Align each weapon's ADS position so the optic/sight sits at x=0, y=0 (camera center)!
   return {
     rifle: {
@@ -453,6 +552,24 @@ export function createWeaponViewmodels(textures: TacticalTextures): Record<Weapo
       boltKickZ: 0.042,
       magRestY: 0,
     },
+    rocket: {
+      id: 'rocket',
+      root: rocketRoot,
+      boltOrSlide: rlBolt,
+      magazine: rlMagGroup,
+      muzzlePoint: rlMuzzle,
+      ejectPoint: rlEject,
+      muzzleFlash: rlFlash,
+      skinMeshes: [rlMainTube],
+      sleeveMeshes: [],
+      hipPos: new THREE.Vector3(0.24, -0.2, -0.28),
+      adsPos: new THREE.Vector3(0.065, -0.055, -0.24),
+      hipRot: new THREE.Euler(0.015, -0.02, 0),
+      adsRot: new THREE.Euler(0, 0, 0),
+      boltRestZ: 0,
+      boltKickZ: 0.05,
+      magRestY: 0,
+    },
   };
 }
 
@@ -475,7 +592,7 @@ export function applyWeaponSkin(
     roughness: 0.88,
   });
 
-  for (const key of ['rifle', 'smg', 'pistol'] as WeaponId[]) {
+  for (const key of ['rifle', 'smg', 'pistol', 'rocket'] as WeaponId[]) {
     const rig = weapons[key];
     rig.skinMeshes.forEach((m) => {
       m.material = skinMat;
@@ -484,5 +601,103 @@ export function applyWeaponSkin(
       m.material = sleeveMat;
     });
   }
+}
+
+export interface GuidedMissileVisual {
+  root: THREE.Group;
+  flame: THREE.Mesh;
+  light: THREE.PointLight;
+}
+
+export function createGuidedMissileMesh(): GuidedMissileVisual {
+  const root = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xd4d8de,
+    metalness: 0.82,
+    roughness: 0.28,
+  });
+  const bandMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    metalness: 0.3,
+    roughness: 0.45,
+  });
+  const noseMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626,
+    metalness: 0.5,
+    roughness: 0.32,
+  });
+  const finMat = new THREE.MeshStandardMaterial({
+    color: 0x262930,
+    metalness: 0.78,
+    roughness: 0.35,
+  });
+
+  // Main cylindrical warhead chassis (oriented toward -Z forward)
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.92, 14), bodyMat);
+  hull.rotation.x = Math.PI / 2;
+  hull.castShadow = true;
+  root.add(hull);
+
+  // Caution band & nose seeker cone
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.083, 0.083, 0.14, 14), bandMat);
+  band.rotation.x = Math.PI / 2;
+  band.position.z = -0.26;
+  root.add(band);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 14), noseMat);
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -0.6;
+  root.add(nose);
+
+  const seekerGlass = new THREE.Mesh(
+    new THREE.SphereGeometry(0.042, 10, 8),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.6,
+      roughness: 0.1,
+      metalness: 0.2,
+      clearcoat: 1,
+    }),
+  );
+  seekerGlass.position.z = -0.71;
+  root.add(seekerGlass);
+
+  // 4 Aerodynamic tail stabilizer fins
+  const finGeo = new THREE.BoxGeometry(0.015, 0.22, 0.24);
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Mesh(finGeo, finMat);
+    const angle = (i * Math.PI) / 2 + Math.PI / 4;
+    fin.position.set(Math.cos(angle) * 0.13, Math.sin(angle) * 0.13, 0.34);
+    fin.rotation.z = angle + Math.PI / 2;
+    root.add(fin);
+  }
+
+  // Thruster bell & dynamic exhaust flame
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.078, 0.12, 12), finMat);
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.z = 0.51;
+  root.add(nozzle);
+
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.65, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0xff8c24,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  flame.rotation.x = Math.PI / 2;
+  flame.position.z = 0.88;
+  root.add(flame);
+
+  const light = new THREE.PointLight(0xff7b1a, 4.5, 14, 1.8);
+  light.position.set(0, 0, 0.72);
+  root.add(light);
+
+  return { root, flame, light };
 }
 

@@ -24,8 +24,8 @@ export type RarityTier = 'Starter' | 'Standard' | 'Tactical' | 'Elite' | 'Mythic
 
 export interface GunItem {
   id: GunCatalogId;
-  slotType: 'primary' | 'sidearm';
-  viewmodelKind: 'rifle' | 'smg' | 'pistol';
+  slotType: 'primary' | 'sidearm' | 'heavy';
+  viewmodelKind: 'rifle' | 'smg' | 'pistol' | 'rocket';
   name: string;
   shortName: string;
   caliber: string;
@@ -266,6 +266,21 @@ export const GUN_CATALOG: GunItem[] = [
     spec: {
       ...WEAPON_SPECS.pistol,
       catalogId: 'm92_tac',
+    },
+  },
+  {
+    id: 'tv_rocket',
+    slotType: 'heavy',
+    viewmodelKind: 'rocket',
+    name: 'Predator TV-Guided Rocket',
+    shortName: 'TV-ROCKET',
+    caliber: '84mm Guided Warhead',
+    rarity: 'Mythic',
+    costXp: 90,
+    description: 'Shoulder-fired guided missile (Slot 4). Steer in mid-air with your mouse and detonate on target.',
+    spec: {
+      ...WEAPON_SPECS.rocket,
+      catalogId: 'tv_rocket',
     },
   },
 ];
@@ -600,7 +615,11 @@ function applyModsToWeapon(
   };
 }
 
-export function computeEffectiveLoadout(equipped: EquippedLoadout): EffectiveCombatLoadout {
+export function computeEffectiveLoadout(
+  equipped: EquippedLoadout,
+  unlockedItems: string[] = [],
+  allUnlocked = false,
+): EffectiveCombatLoadout {
   const primaryItem =
     GUN_CATALOG.find((g) => g.id === equipped.primaryGun && g.slotType === 'primary') ??
     GUN_CATALOG[0];
@@ -608,6 +627,7 @@ export function computeEffectiveLoadout(equipped: EquippedLoadout): EffectiveCom
     GUN_CATALOG.find((g) => g.id === equipped.sidearmGun && g.slotType === 'sidearm') ??
     GUN_CATALOG.find((g) => g.id === 'rust_pistol')!;
   const smgItem = GUN_CATALOG.find((g) => g.id === 'mp7x')!;
+  const rocketItem = GUN_CATALOG.find((g) => g.id === 'tv_rocket')!;
 
   const optic = MOD_CATALOG.find((m) => m.id === equipped.opticMod) ?? MOD_CATALOG[0];
   const barrel = MOD_CATALOG.find((m) => m.id === equipped.barrelMod) ?? MOD_CATALOG[3];
@@ -629,10 +649,22 @@ export function computeEffectiveLoadout(equipped: EquippedLoadout): EffectiveCom
   sidearmSpec.slot = 3;
   sidearmSpec.id = 'pistol';
 
+  const rocketSpec: WeaponSpec = {
+    ...rocketItem.spec,
+    slot: 4,
+    id: 'rocket',
+    damage: Math.min(160, Math.round(rocketItem.spec.damage * barrel.damageMultiplier)),
+    reloadTime: Number((rocketItem.spec.reloadTime * mag.reloadMultiplier).toFixed(2)),
+  };
+
+  const rocketUnlocked = allUnlocked || unlockedItems.includes('tv_rocket');
+
   return {
     primarySpec,
     smgSpec,
     sidearmSpec,
+    rocketSpec,
+    rocketUnlocked,
     maxHealth: 100 + armor.bonusHp,
     maxArmor: 50 + armor.bonusArmor,
     damageReduction: armor.damageReduction,

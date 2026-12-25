@@ -7,6 +7,7 @@ interface TacticalHudProps {
   mode: GameMode;
   muted: boolean;
   showScoreboard: boolean;
+  pvpRoomCode?: string | null;
   onToggleMute: () => void;
   onPause: () => void;
   onRequestLock: () => void;
@@ -23,6 +24,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
   mode,
   muted,
   showScoreboard,
+  pvpRoomCode,
   onToggleMute,
   onPause,
   onRequestLock,
@@ -32,6 +34,8 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
   const healthPct = Math.max(0, Math.min(100, (hud.health / hud.maxHealth) * 100));
   const armorPct = Math.max(0, Math.min(100, (hud.armor / hud.maxArmor) * 100));
   const vehicleArmorPct = Math.max(0, Math.min(100, (hud.vehicleArmor / Math.max(1, hud.vehicleMaxArmor)) * 100));
+  const half = Math.max(36, hud.arenaHalfSize || 60);
+  const radarHalf = half + 4;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -63,42 +67,49 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
       {/* Top-Left: Radar Minimap & Match Score */}
       <div className="fixed top-4 left-4 flex items-start gap-3">
         <div className="relative w-32 h-32 rounded-lg bg-zinc-950/85 border border-zinc-700/80 overflow-hidden">
-          <svg viewBox="-36 -36 72 72" className="w-full h-full">
-            <circle cx="0" cy="0" r="18" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.6" />
-            <circle cx="0" cy="0" r="32" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.6" />
-            <rect x="-8" y="-2.3" width="16" height="4.6" fill="rgba(148,163,184,0.28)" />
-            <rect x="-19.5" y="-14.1" width="3" height="8.2" fill="rgba(148,163,184,0.3)" />
-            <rect x="-19.5" y="6.9" width="3" height="8.2" fill="rgba(148,163,184,0.3)" />
-            <rect x="16.5" y="-15.1" width="3" height="8.2" fill="rgba(148,163,184,0.3)" />
-            <rect x="16.5" y="5.9" width="3" height="8.2" fill="rgba(148,163,184,0.3)" />
+              <svg viewBox={`-${radarHalf} -${radarHalf} ${radarHalf * 2} ${radarHalf * 2}`} className="w-full h-full">
+                <circle cx="0" cy="0" r={half * 0.45} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.9" />
+                <circle cx="0" cy="0" r={half * 0.85} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.9" />
 
-            {hud.radarBlips.map((b) => {
-              const dist = Math.hypot(b.x - hud.playerPos.x, b.z - hud.playerPos.z);
-              const isAlly = mode === 'tdm' && b.team === 'alpha';
-              if (!isAlly && !b.firing && dist > 20) return null;
-              return (
-                <circle
-                  key={b.id}
-                  cx={b.x}
-                  cy={b.z}
-                  r={b.firing ? 2.1 : 1.6}
-                  fill={isAlly ? '#38bdf8' : '#ef4444'}
-                />
-              );
-            })}
+                {hud.minimapStructures.map((s, idx) => (
+                  <rect
+                    key={idx}
+                    x={s.x - s.w / 2}
+                    y={s.z - s.d / 2}
+                    width={s.w}
+                    height={s.d}
+                    fill={s.color}
+                    fillOpacity={0.55}
+                  />
+                ))}
 
-            <g transform={`translate(${hud.playerPos.x}, ${hud.playerPos.z}) rotate(${(-hud.playerPos.yaw * 180) / Math.PI})`}>
-              <path d="M 0 0 L -7 -13 L 7 -13 Z" fill="rgba(245, 158, 11, 0.24)" />
-              <circle cx="0" cy="0" r="2.1" fill="#f59e0b" />
-            </g>
-          </svg>
-          <span className="absolute top-1 left-1.5 text-[10px] font-mono-num text-zinc-400">RADAR</span>
-        </div>
+                {hud.radarBlips.map((b) => {
+                  const dist = Math.hypot(b.x - hud.playerPos.x, b.z - hud.playerPos.z);
+                  const isAlly = mode === 'tdm' && b.team === hud.playerTeam;
+                  if (!isAlly && !b.firing && dist > 34) return null;
+                  return (
+                    <circle
+                      key={b.id}
+                      cx={b.x}
+                      cy={b.z}
+                      r={b.firing ? 3.2 : 2.4}
+                      fill={isAlly ? '#38bdf8' : '#ef4444'}
+                    />
+                  );
+                })}
+
+                <g transform={`translate(${hud.playerPos.x}, ${hud.playerPos.z}) rotate(${(-hud.playerPos.yaw * 180) / Math.PI})`}>
+                  <path d="M 0 0 L -10 -19 L 10 -19 Z" fill="rgba(245, 158, 11, 0.26)" />
+                  <circle cx="0" cy="0" r="3.2" fill="#f59e0b" />
+                </g>
+              </svg>
+              <span className="absolute top-1 left-1.5 text-[10px] font-mono-num text-zinc-400">RADAR</span>
+            </div>
 
         <div className="bg-zinc-950/85 border border-zinc-700/80 rounded-lg px-3.5 py-2.5 flex items-center gap-4">
           <div className="flex flex-col">
             <span className="text-[11px] text-sky-400 font-medium tracking-wide">
-              {mode === 'tdm' ? 'Alpha' : 'You'}
+              {mode === 'tdm' ? (hud.playerTeam === 'alpha' ? 'Alpha (You)' : 'Alpha') : 'You'}
             </span>
             <span className="font-display text-2xl font-bold leading-none text-white tabular-nums">
               {hud.alphaScore}
@@ -108,11 +119,13 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
             <span className="font-mono-num text-sm font-bold text-amber-400">
               {formatTime(hud.matchTimeRemaining)}
             </span>
-            <span className="text-[11px] text-zinc-400 font-mono-num">Target {hud.killTarget}</span>
+            <span className="text-[11px] text-zinc-400 font-mono-num">
+              {pvpRoomCode ? `PVP ${pvpRoomCode} · ` : ''}Target {hud.killTarget}
+            </span>
           </div>
           <div className="flex flex-col items-end">
             <span className="text-[11px] text-red-400 font-medium tracking-wide">
-              {mode === 'tdm' ? 'Bravo' : 'Leader'}
+              {mode === 'tdm' ? (hud.playerTeam === 'bravo' ? 'Bravo (You)' : 'Bravo') : 'Leader'}
             </span>
             <span className="font-display text-2xl font-bold leading-none text-white tabular-nums">
               {hud.bravoScore}
@@ -213,8 +226,43 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
         </div>
       ))}
 
+      {/* TV-Guided Missile Camera Reticle & Telemetry Overlay */}
+      {hud.respawnTimer <= 0 && hud.guidingRocket && (
+        <div className="fixed inset-0 pointer-events-none flex flex-col items-center justify-between py-20">
+          <div className="bg-zinc-950/85 border border-amber-500/70 rounded-lg px-4 py-1.5 flex items-center gap-4 text-xs font-mono-num">
+            <span className="text-amber-400 font-bold tracking-wider">TV-GUIDANCE ACTIVE</span>
+            <span className="text-zinc-300">{hud.rocketSpeedKmh} KM/H</span>
+            <span className="text-emerald-300">FUEL {hud.rocketFuelPct}%</span>
+          </div>
+
+          <div className="relative w-44 h-44 flex items-center justify-center">
+            <div className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-amber-400/90" />
+            <div className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-amber-400/90" />
+            <div className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-amber-400/90" />
+            <div className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-amber-400/90" />
+            <div className="w-8 h-0.5 bg-amber-400/80" />
+            <div className="absolute w-0.5 h-8 bg-amber-400/80" />
+            <div className="w-2 h-2 rounded-full border border-amber-300" />
+          </div>
+
+          <div className="bg-zinc-950/85 border border-zinc-700/80 rounded-lg px-4 py-2 flex flex-col items-center gap-1.5 w-80">
+            <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-75 ${
+                  hud.rocketFuelPct <= 25 ? 'bg-red-500' : 'bg-amber-400'
+                }`}
+                style={{ width: `${hud.rocketFuelPct}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-mono-num text-zinc-300">
+              Mouse Steer · W Boost / S Brake · Space / Click Detonate
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Dynamic Center Crosshair + Hitmarker + Reload Bar */}
-      {hud.respawnTimer <= 0 && !hud.inVehicle && (
+      {hud.respawnTimer <= 0 && !hud.inVehicle && !hud.guidingRocket && (
         <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           {!hud.isAds ? (
             <div className="relative w-20 h-20">
@@ -376,8 +424,16 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-zinc-800">
-            {(['rifle', 'smg', 'pistol'] as WeaponId[]).map((wId) => {
+          <div
+            className={`grid gap-1.5 mt-2.5 pt-2 border-t border-zinc-800 ${
+              hud.rocketUnlocked ? 'grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
+            {(
+              (hud.rocketUnlocked
+                ? ['rifle', 'smg', 'pistol', 'rocket']
+                : ['rifle', 'smg', 'pistol']) as WeaponId[]
+            ).map((wId) => {
               const spec = WEAPON_SPECS[wId];
               const active = hud.activeWeapon === wId;
               return (
@@ -390,7 +446,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                   }`}
                 >
                   <span>{spec.slot}</span>
-                  <span>{wId.toUpperCase()}</span>
+                  <span>{wId === 'rocket' ? 'RPG' : wId.toUpperCase()}</span>
                 </div>
               );
             })}

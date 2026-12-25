@@ -1,8 +1,12 @@
 node_modules/
 build/
 dist/
+dist-server/
 coverage/
+.vercel/
 .DS_Store
 *.log
+*.local
+*.tsbuildinfo
 .env*
 !.env.example

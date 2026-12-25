@@ -261,6 +261,83 @@ export class SoundEngine {
     osc.stop(now + 0.16);
   }
 
+  public playRocketLaunch() {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+
+    const now = this.ctx.currentTime;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.exponentialRampToValueAtTime(180, now + 0.45);
+    filter.Q.value = 0.6;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.85, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+    noise.stop(now + 0.5);
+
+    const osc = this.ctx.createOscillator();
+    const oscGain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+    oscGain.gain.setValueAtTime(0.42, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(oscGain);
+    oscGain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  public playExplosion(distanceScale = 1) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+
+    const now = this.ctx.currentTime;
+    const vol = Math.max(0.1, Math.min(1, distanceScale));
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(880, now);
+    filter.frequency.exponentialRampToValueAtTime(75, now + 0.72);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(1.0 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+    noise.stop(now + 0.78);
+
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(95, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.48);
+    subGain.gain.setValueAtTime(0.72 * vol, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    sub.connect(subGain);
+    subGain.connect(this.masterGain);
+    sub.start(now);
+    sub.stop(now + 0.52);
+  }
+
   public dispose() {
     if (this.ctx) {
       void this.ctx.close();
